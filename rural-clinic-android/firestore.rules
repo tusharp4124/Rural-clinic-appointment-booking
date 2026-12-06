@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function slotPath(id) {
+      return /databases/$(database)/documents/slots/$(id);
+    }
+
+    function ownBookingPath(id) {
+      return /databases/$(database)/documents/patients/$(request.auth.uid)/appointments/$(id);
+    }
+
+    function createsOwnBooking(id) {
+      return !exists(ownBookingPath(id)) && existsAfter(ownBookingPath(id));
+    }
+
+    function removesOwnBooking(id) {
+      return exists(ownBookingPath(id)) && !existsAfter(ownBookingPath(id));
+    }
+
+    function slotChanges(id, before, after) {
+      return get(slotPath(id)).data.booked == before
+        && getAfter(slotPath(id)).data.booked == after
+        && get(slotPath(id)).data.startsAt > request.time;
+    }
+
+    match /slots/{id} {
+      allow read: if signedIn();
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['booked'])
+        && resource.data.startsAt > request.time
+        && ((resource.data.booked == false && request.resource.data.booked == true
+             && createsOwnBooking(id))
+          || (resource.data.booked == true && request.resource.data.booked == false
+             && removesOwnBooking(id)));
+    }
+
+    match /patients/{uid}/appointments/{id} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['clinic', 'service', 'startsAt', 'createdAt'])
+        && request.resource.data.clinic == get(slotPath(id)).data.clinic
+        && request.resource.data.service == get(slotPath(id)).data.service
+        && request.resource.data.startsAt == get(slotPath(id)).data.startsAt
+        && request.resource.data.createdAt == request.time
+        && slotChanges(id, false, true);
+      allow delete: if signedIn() && request.auth.uid == uid && slotChanges(id, true, false);
+    }
+  }
+}

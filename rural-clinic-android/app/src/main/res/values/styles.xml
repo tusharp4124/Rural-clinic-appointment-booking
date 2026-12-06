@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Rural Clinic</string>
+    <style name="ClinicTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#006451</item>
+        <item name="android:statusBarColor">#14463E</item>
+        <item name="android:navigationBarColor">#14463E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#F1F6F2</item>
+    </style>
+</resources>
